@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LiveVoice AI - Listener</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    @keyframes pulse-ring {
+      0% { transform: scale(0.95); opacity: 0.8; }
+      50% { transform: scale(1.1); opacity: 0.4; }
+      100% { transform: scale(0.95); opacity: 0.8; }
+    }
+    .pulsing { animation: pulse-ring 2s infinite ease-in-out; }
+  </style>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col font-sans">
+
+  <!-- Header -->
+  <header class="border-b border-slate-800 bg-slate-950/80 backdrop-blur px-6 py-4 flex items-center justify-between sticky top-0 z-50">
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-500 to-teal-500 flex items-center justify-center shadow-lg shadow-emerald-500/20">
+        <i class="fa-solid fa-headphones text-white text-lg"></i>
+      </div>
+      <div>
+        <h1 class="text-lg font-bold bg-gradient-to-r from-white via-slate-200 to-slate-400 bg-clip-text text-transparent">LiveVoice AI</h1>
+        <p class="text-xs text-slate-400">Live Hindi Translation - Listener</p>
+      </div>
+    </div>
+    <div class="flex items-center gap-3">
+      <span id="listenerBadge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-slate-800 text-slate-400 border border-slate-700">
+        <i class="fa-solid fa-headphones"></i> <span id="listenerCount">0</span> Listening
+      </span>
+      <span id="connectionBadge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-slate-800 text-slate-400 border border-slate-700">
+        <span class="w-2 h-2 rounded-full bg-slate-500"></span> Connecting...
+      </span>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="flex-1 max-w-3xl w-full mx-auto p-4 sm:p-6 flex flex-col space-y-6">
+
+    <!-- Status Card -->
+    <div class="bg-slate-800/60 border border-slate-700/80 rounded-2xl p-6 shadow-xl text-center space-y-4">
+      <div class="relative mx-auto w-28 h-28 flex items-center justify-center">
+        <div id="pulseBg" class="absolute inset-0 rounded-full bg-emerald-500/20 hidden"></div>
+        <div id="statusIcon" class="relative z-10 w-24 h-24 rounded-full bg-gradient-to-tr from-emerald-600 to-emerald-500 shadow-xl shadow-emerald-600/30 flex flex-col items-center justify-center">
+          <i class="fa-solid fa-headphones text-2xl mb-1 text-white"></i>
+          <span id="statusLabel" class="text-xs font-bold uppercase tracking-wider text-white">Listening</span>
+        </div>
+      </div>
+
+      <div class="space-y-1">
+        <h3 id="statusTitle" class="font-bold text-base text-slate-200">Waiting for broadcast...</h3>
+        <p id="statusSubtitle" class="text-xs text-slate-400">The translated Hindi audio and subtitles will appear here</p>
+      </div>
+
+      <!-- Audio VU Bar -->
+      <div class="w-full bg-slate-900 rounded-full h-2 overflow-hidden border border-slate-700/50">
+        <div id="audioVolumeBar" class="bg-gradient-to-r from-emerald-500 via-indigo-500 to-rose-500 h-full w-0 transition-all duration-75"></div>
+      </div>
+
+      <!-- Audio Toggle -->
+      <div class="flex items-center justify-between pt-2 border-t border-slate-700/50 text-xs text-slate-400">
+        <span>Audio Output</span>
+        <label class="relative inline-flex items-center cursor-pointer">
+          <input type="checkbox" id="audioToggle" checked class="sr-only peer">
+          <div class="w-9 h-5 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-600"></div>
+        </label>
+      </div>
+    </div>
+
+    <!-- Live Translation Output -->
+    <div class="flex-1 bg-slate-800/60 border border-slate-700/80 rounded-2xl p-5 shadow-xl flex flex-col">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-700/60 mb-4">
+        <div class="flex items-center gap-2">
+          <span id="liveDot" class="w-2.5 h-2.5 rounded-full bg-slate-500"></span>
+          <h3 class="text-sm font-semibold text-slate-200">Live Hindi Subtitles</h3>
+        </div>
+        <button onclick="clearTranscript()" class="text-xs text-slate-400 hover:text-slate-200 transition">
+          <i class="fa-solid fa-trash-can mr-1"></i> Clear
+        </button>
+      </div>
+
+      <!-- Live Subtitles Stream -->
+      <div id="transcriptBox" class="flex-1 overflow-y-auto space-y-3 pr-2 max-h-[400px] min-h-[260px] text-sm text-slate-300">
+        <div class="text-center py-12 text-slate-500 italic text-xs">
+          Translated Hindi speech and subtitles will appear here in real-time...
+        </div>
+      </div>
+
+      <!-- Current Live Segment -->
+      <div class="mt-4 pt-3 border-t border-slate-700/50">
+        <div class="text-[11px] font-semibold text-indigo-400 uppercase tracking-wider mb-1">Now Playing:</div>
+        <div id="currentLiveText" class="text-base font-medium text-emerald-400 min-h-[28px] italic">
+          Waiting for speech...
+        </div>
+      </div>
+    </div>
+
+    <!-- Info Card -->
+    <div class="bg-gradient-to-r from-slate-800/90 to-emerald-950/40 border border-slate-700/80 rounded-2xl p-4 flex items-center justify-between">
+      <div class="space-y-1">
+        <div class="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
+          <i class="fa-solid fa-circle-info text-emerald-400"></i> Live Translation Stream
+        </div>
+        <p class="text-xs text-slate-400">Hindi audio is streamed at 24kHz PCM. Subtitles appear in real-time as the speaker talks.</p>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    let audioContext = null;
+    let nextAudioStartTime = 0;
+    let currentLiveSubtitle = "";
+    let websocket = null;
+    let hasReceivedAudio = false;
+
+    function updateBadge(status, colorClass, text) {
+      const badge = document.getElementById('connectionBadge');
+      badge.innerHTML = `<span class="w-2 h-2 rounded-full ${colorClass}"></span> ${text}`;
+    }
+
+    function connectToRelay() {
+      const wsProtocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const wsUrl = `${wsProtocol}//${location.host}/?role=listener`;
+
+      websocket = new WebSocket(wsUrl);
+
+      websocket.onopen = () => {
+        console.log("Connected to relay server as listener");
+        updateBadge('connected', 'bg-emerald-500', 'Connected');
+      };
+
+      websocket.onmessage = (event) => {
+        let msg;
+        try {
+          msg = JSON.parse(event.data);
+        } catch (e) {
+          return;
+        }
+
+        if (msg.listenerCount !== undefined) {
+          document.getElementById('listenerCount').innerText = msg.listenerCount;
+          return;
+        }
+
+        handleGeminiMessage(msg);
+      };
+
+      websocket.onerror = (err) => {
+        console.error("WebSocket Error:", err);
+        updateBadge('error', 'bg-red-500', 'Error');
+        document.getElementById('statusTitle').innerText = "Connection Error";
+        document.getElementById('statusSubtitle').innerText = "Could not connect to relay server";
+      };
+
+      websocket.onclose = () => {
+        updateBadge('disconnected', 'bg-slate-500', 'Disconnected');
+        document.getElementById('liveDot').className = 'w-2.5 h-2.5 rounded-full bg-slate-500';
+        // Auto-reconnect after 3 seconds
+        setTimeout(connectToRelay, 3000);
+      };
+    }
+
+    function ensureAudioContext() {
+      if (!audioContext) {
+        audioContext = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 24000 });
+      }
+      if (audioContext.state === 'suspended') {
+        audioContext.resume();
+      }
+    }
+
+    function handleGeminiMessage(response) {
+      if (response.serverContent) {
+        const modelTurn = response.serverContent.modelTurn;
+        if (modelTurn && modelTurn.parts) {
+          for (const part of modelTurn.parts) {
+            if (part.inlineData && part.inlineData.mimeType && part.inlineData.mimeType.startsWith("audio/pcm")) {
+              if (!hasReceivedAudio) {
+                hasReceivedAudio = true;
+                updateBadge('connected', 'bg-emerald-500', 'LIVE');
+                document.getElementById('statusTitle').innerText = "Broadcasting Live";
+                document.getElementById('statusSubtitle').innerText = "Receiving translated Hindi audio";
+                document.getElementById('pulseBg').classList.remove('hidden');
+                document.getElementById('pulseBg').classList.add('pulsing');
+                document.getElementById('liveDot').className = 'w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping';
+              }
+
+              if (document.getElementById('audioToggle').checked) {
+                const pcmData = base64ToArrayBuffer(part.inlineData.data);
+                queueAudioPlayback(pcmData, 24000);
+              }
+            }
+            if (part.text) {
+              appendSubtitle(part.text);
+            }
+          }
+        }
+        if (response.serverContent.turnComplete) {
+          finalizeSubtitleSegment();
+        }
+      }
+    }
+
+    function queueAudioPlayback(pcmBuffer, sampleRate = 24000) {
+      ensureAudioContext();
+
+      const int16Array = new Int16Array(pcmBuffer);
+      const float32Array = new Float32Array(int16Array.length);
+      for (let i = 0; i < int16Array.length; i++) {
+        float32Array[i] = int16Array[i] / 32768.0;
+      }
+
+      // VU meter
+      let sum = 0;
+      for (let i = 0; i < float32Array.length; i++) {
+        sum += float32Array[i] * float32Array[i];
+      }
+      const rms = Math.sqrt(sum / float32Array.length);
+      const volumePercent = Math.min(100, Math.round(rms * 500));
+      document.getElementById('audioVolumeBar').style.width = volumePercent + "%";
+      setTimeout(() => {
+        document.getElementById('audioVolumeBar').style.width = "0%";
+      }, 100);
+
+      const audioBuffer = audioContext.createBuffer(1, float32Array.length, sampleRate);
+      audioBuffer.getChannelData(0).set(float32Array);
+
+      const bufferSource = audioContext.createBufferSource();
+      bufferSource.buffer = audioBuffer;
+      bufferSource.connect(audioContext.destination);
+
+      const currentTime = audioContext.currentTime;
+      if (nextAudioStartTime < currentTime) {
+        nextAudioStartTime = currentTime + 0.05;
+      }
+
+      bufferSource.start(nextAudioStartTime);
+      nextAudioStartTime += audioBuffer.duration;
+    }
+
+    function appendSubtitle(text) {
+      currentLiveSubtitle += text;
+      document.getElementById('currentLiveText').innerText = currentLiveSubtitle;
+    }
+
+    function finalizeSubtitleSegment() {
+      if (!currentLiveSubtitle.trim()) return;
+
+      const box = document.getElementById('transcriptBox');
+      if (box.children.length === 1 && box.children[0].classList.contains('text-center')) {
+        box.innerHTML = '';
+      }
+
+      const item = document.createElement('div');
+      item.className = 'p-3 bg-slate-900/80 rounded-xl border border-slate-700/60 flex flex-col gap-1';
+      const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+      item.innerHTML = `
+        <div class="flex items-center justify-between text-[11px] text-slate-500">
+          <span class="font-semibold text-emerald-400"><i class="fa-solid fa-volume-high mr-1"></i> Hindi Translation</span>
+          <span>${time}</span>
+        </div>
+        <div class="text-slate-100 font-medium">${escapeHtml(currentLiveSubtitle)}</div>
+      `;
+
+      box.appendChild(item);
+      box.scrollTop = box.scrollHeight;
+      currentLiveSubtitle = "";
+      document.getElementById('currentLiveText').innerText = "Waiting for next sentence...";
+    }
+
+    function clearTranscript() {
+      document.getElementById('transcriptBox').innerHTML = `
+        <div class="text-center py-12 text-slate-500 italic text-xs">
+          Translated Hindi speech and subtitles will appear here in real-time...
+        </div>
+      `;
+      document.getElementById('currentLiveText').innerText = "Waiting for speech...";
+      currentLiveSubtitle = "";
+    }
+
+    function base64ToArrayBuffer(base64) {
+      const binaryString = window.atob(base64);
+      const len = binaryString.length;
+      const bytes = new Uint8Array(len);
+      for (let i = 0; i < len; i++) {
+        bytes[i] = binaryString.charCodeAt(i);
+      }
+      return bytes.buffer;
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.innerText = text;
+      return div.innerHTML;
+    }
+
+    // Auto-connect on load (also triggers browser audio context on user gesture)
+    document.addEventListener('click', () => {
+      ensureAudioContext();
+    }, { once: true });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      connectToRelay();
+    });
+  </script>
+</body>
+</html>

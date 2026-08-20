@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LiveVoice AI - Realtime English to Hindi Voice Translator</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    @keyframes pulse-ring {
+      0% { transform: scale(0.95); opacity: 0.8; }
+      50% { transform: scale(1.1); opacity: 0.4; }
+      100% { transform: scale(0.95); opacity: 0.8; }
+    }
+    .pulsing { animation: pulse-ring 2s infinite ease-in-out; }
+  </style>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col font-sans">
+
+  <!-- Header -->
+  <header class="border-b border-slate-800 bg-slate-950/80 backdrop-blur px-6 py-4 flex items-center justify-between sticky top-0 z-50">
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-500 to-rose-500 flex items-center justify-center shadow-lg shadow-indigo-500/20">
+        <i class="fa-solid fa-tower-broadcast text-white text-lg"></i>
+      </div>
+      <div>
+        <h1 class="text-lg font-bold bg-gradient-to-r from-white via-slate-200 to-slate-400 bg-clip-text text-transparent">LiveVoice AI</h1>
+        <p class="text-xs text-slate-400">English ➔ Real-Time Hindi Voice Relay</p>
+      </div>
+    </div>
+    <div class="flex items-center gap-3">
+      <span id="listenerBadge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-slate-800 text-slate-400 border border-slate-700">
+        <i class="fa-solid fa-headphones"></i> <span id="listenerCount">0</span> Listening
+      </span>
+      <span id="connectionBadge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-slate-800 text-slate-400 border border-slate-700">
+        <span class="w-2 h-2 rounded-full bg-slate-500"></span> Disconnected
+      </span>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="flex-1 max-w-5xl w-full mx-auto p-4 sm:p-6 grid grid-cols-1 md:grid-cols-12 gap-6">
+
+    <!-- Left Column: Controls & Settings -->
+    <div class="md:col-span-5 space-y-6">
+
+      <!-- Configuration Card -->
+      <div class="bg-slate-800/60 border border-slate-700/80 rounded-2xl p-5 shadow-xl backdrop-blur">
+        <h2 class="text-sm font-semibold text-slate-300 uppercase tracking-wider mb-4 flex items-center gap-2">
+          <i class="fa-solid fa-server text-indigo-400"></i> Relay Server
+        </h2>
+        
+        <div class="space-y-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-400 mb-1">Gemini API Key (Google AI Studio)</label>
+            <div class="relative">
+              <input type="password" id="apiKeyInput" placeholder="AIzaSy... (or set GEMINI_API_KEY in server .env)" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500">
+              <button type="button" onclick="toggleKeyVisibility()" class="absolute right-3 top-2.5 text-slate-400 hover:text-slate-200 text-xs">
+                <i id="eyeIcon" class="fa-solid fa-eye"></i>
+              </button>
+            </div>
+            <p class="text-[11px] text-slate-500 mt-1">Get key from <a href="https://aistudio.google.com/apikey" target="_blank" class="text-indigo-400 underline">Google AI Studio</a>.</p>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-slate-400 mb-1">Server Address</label>
+            <input type="text" id="serverUrlInput" placeholder="http://localhost:8080" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500">
+            <p class="text-[11px] text-slate-500 mt-1">Share <code class="bg-slate-900 px-1 rounded">/listener</code> link with listeners.</p>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-slate-400 mb-1">Hindi Voice Style</label>
+            <select id="voiceSelect" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-indigo-500">
+              <option value="Puck">Puck (Energetic & Clear)</option>
+              <option value="Charon">Charon (Deep & Authoritative)</option>
+              <option value="Kore" selected>Kore (Warm & Natural)</option>
+              <option value="Fenrir">Fenrir (Fast & Expressive)</option>
+              <option value="Aoede">Aoede (Soft & Formal)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Broadcast Controller Card -->
+      <div class="bg-slate-800/60 border border-slate-700/80 rounded-2xl p-6 shadow-xl text-center space-y-5">
+        <div class="relative mx-auto w-28 h-28 flex items-center justify-center">
+          <div id="pulseBg" class="absolute inset-0 rounded-full bg-indigo-500/20 hidden"></div>
+          <button id="toggleBroadcastBtn" onclick="toggleBroadcast()" class="relative z-10 w-24 h-24 rounded-full bg-gradient-to-tr from-indigo-600 to-indigo-500 hover:from-indigo-500 hover:to-indigo-400 text-white shadow-xl shadow-indigo-600/30 flex flex-col items-center justify-center transition-all duration-200 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed">
+            <i id="btnIcon" class="fa-solid fa-microphone text-2xl mb-1"></i>
+            <span id="btnLabel" class="text-xs font-bold uppercase tracking-wider">Start Live</span>
+          </button>
+        </div>
+
+        <div class="space-y-1">
+          <h3 id="statusTitle" class="font-bold text-base text-slate-200">Broadcast Offline</h3>
+          <p id="statusSubtitle" class="text-xs text-slate-400">Click Start to stream your voice for instant Hindi translation</p>
+        </div>
+
+        <!-- Audio VU / Visualizer Bar -->
+        <div class="w-full bg-slate-900 rounded-full h-2 overflow-hidden border border-slate-700/50">
+          <div id="micVolumeBar" class="bg-gradient-to-r from-emerald-500 via-indigo-500 to-rose-500 h-full w-0 transition-all duration-75"></div>
+        </div>
+
+        <!-- Audio Output Toggle for Speaker Monitor -->
+        <div class="flex items-center justify-between pt-2 border-t border-slate-700/50 text-xs text-slate-400">
+          <span>Listen to Translated Hindi Output</span>
+          <label class="relative inline-flex items-center cursor-pointer">
+            <input type="checkbox" id="speakerAudioToggle" checked class="sr-only peer">
+            <div class="w-9 h-5 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-indigo-600"></div>
+          </label>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Right Column: Live Output & Transcripts -->
+    <div class="md:col-span-7 flex flex-col space-y-6">
+
+      <!-- Live Translation Output -->
+      <div class="flex-1 bg-slate-800/60 border border-slate-700/80 rounded-2xl p-5 shadow-xl flex flex-col">
+        <div class="flex items-center justify-between pb-3 border-b border-slate-700/60 mb-4">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping"></span>
+            <h3 class="text-sm font-semibold text-slate-200">Live Hindi Speech & Subtitles</h3>
+          </div>
+          <button onclick="clearTranscript()" class="text-xs text-slate-400 hover:text-slate-200 transition">
+            <i class="fa-solid fa-trash-can mr-1"></i> Clear
+          </button>
+        </div>
+
+        <!-- Live Subtitles Stream -->
+        <div id="transcriptBox" class="flex-1 overflow-y-auto space-y-3 pr-2 max-h-[360px] min-h-[220px] text-sm text-slate-300">
+          <div class="text-center py-12 text-slate-500 italic text-xs">
+            Spoken Hindi translation and text subtitles will appear here in real-time as you speak English...
+          </div>
+        </div>
+
+        <!-- Current Live Segment Box -->
+        <div class="mt-4 pt-3 border-t border-slate-700/50">
+          <div class="text-[11px] font-semibold text-indigo-400 uppercase tracking-wider mb-1">Streaming Hindi Audio Output:</div>
+          <div id="currentLiveText" class="text-base font-medium text-emerald-400 min-h-[28px] italic">
+            Waiting for speech...
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Tips Card -->
+      <div class="bg-gradient-to-r from-slate-800/90 to-indigo-950/40 border border-slate-700/80 rounded-2xl p-4 flex items-center justify-between">
+        <div class="space-y-1">
+          <div class="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
+            <i class="fa-solid fa-circle-info text-indigo-400"></i> Listener Link
+          </div>
+          <p class="text-xs text-slate-400">Share <code class="bg-slate-900 px-1 rounded">/listener</code> with your audience. They will receive live Hindi audio + subtitles.</p>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- Audio Processing Engine Script -->
+  <script>
+    let isBroadcasting = false;
+    let audioContext = null;
+    let mediaStream = null;
+    let scriptProcessor = null;
+    let websocket = null;
+    let nextAudioStartTime = 0;
+    let currentLiveSubtitle = "";
+
+    function updateBadge(status, colorClass, text) {
+      const badge = document.getElementById('connectionBadge');
+      badge.innerHTML = `<span class="w-2 h-2 rounded-full ${colorClass}"></span> ${text}`;
+    }
+
+    async function toggleBroadcast() {
+      if (isBroadcasting) {
+        stopBroadcast();
+      } else {
+        startBroadcast();
+      }
+    }
+
+    async function startBroadcast() {
+      const serverUrl = document.getElementById('serverUrlInput').value.trim();
+      if (!serverUrl) {
+        alert('Please enter the relay server address.');
+        return;
+      }
+
+      localStorage.setItem('livevoice_server', serverUrl);
+
+      try {
+        updateBadge('connecting', 'bg-amber-500 animate-pulse', 'Connecting...');
+        document.getElementById('statusTitle').innerText = "Connecting to Relay Server...";
+        document.getElementById('toggleBroadcastBtn').disabled = true;
+
+        // 1. Initialize Web Audio Context
+        audioContext = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
+        await audioContext.resume();
+
+        // 2. Request Microphone Stream
+        mediaStream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            channelCount: 1,
+            sampleRate: 16000,
+            echoCancellation: true,
+            noiseSuppression: true
+          }
+        });
+
+        // 3. Connect to Relay Server
+        const wsUrl = serverUrl.startsWith('http')
+          ? serverUrl.replace('http', 'ws')
+          : 'ws://' + serverUrl;
+
+        const finalUrl = wsUrl.includes('?') ? wsUrl + '&role=speaker' : wsUrl + '?role=speaker';
+        websocket = new WebSocket(finalUrl);
+
+        websocket.onopen = () => {
+          console.log("Connected to relay server");
+          updateBadge('connecting', 'bg-amber-500 animate-pulse', 'Starting Gemini...');
+
+          // Tell server to connect to Gemini
+          const voice = document.getElementById('voiceSelect').value;
+          websocket.send(JSON.stringify({ type: 'start', voice: voice }));
+        };
+
+        websocket.onmessage = async (event) => {
+          let msg;
+          try {
+            msg = JSON.parse(event.data);
+          } catch (e) {
+            return;
+          }
+
+          // Handle control messages from server
+          if (msg.type === 'gemini_ready') {
+            console.log("Gemini connected via relay");
+            updateBadge('connected', 'bg-emerald-500', 'LIVE (Translating)');
+            document.getElementById('statusTitle').innerText = "Broadcasting & Translating";
+            document.getElementById('statusSubtitle').innerText = "Speak in English; translated Hindi voice is streaming live";
+            document.getElementById('btnIcon').className = "fa-solid fa-stop text-2xl mb-1";
+            document.getElementById('btnLabel').innerText = "Stop";
+            document.getElementById('toggleBroadcastBtn').classList.replace('from-indigo-600', 'from-rose-600');
+            document.getElementById('toggleBroadcastBtn').classList.replace('to-indigo-500', 'to-rose-500');
+            document.getElementById('pulseBg').classList.remove('hidden');
+            document.getElementById('pulseBg').classList.add('pulsing');
+            document.getElementById('toggleBroadcastBtn').disabled = false;
+            isBroadcasting = true;
+
+            // Start Audio Capture & Streaming
+            startAudioStreaming();
+            return;
+          }
+
+          if (msg.type === 'gemini_disconnected') {
+            alert("Gemini disconnected. Broadcast stopped.");
+            stopBroadcast();
+            return;
+          }
+
+          if (msg.error) {
+            alert("Server error: " + msg.error);
+            stopBroadcast();
+            return;
+          }
+
+          if (msg.listenerCount !== undefined) {
+            document.getElementById('listenerCount').innerText = msg.listenerCount;
+            return;
+          }
+
+          // Handle Gemini messages (audio + text)
+          handleGeminiMessage(msg);
+        };
+
+        websocket.onerror = (err) => {
+          console.error("WebSocket Error:", err);
+          alert("Could not connect to relay server. Make sure server.js is running.");
+          stopBroadcast();
+        };
+
+        websocket.onclose = (evt) => {
+          console.log("WebSocket Closed:", evt.code, evt.reason);
+          if (isBroadcasting) {
+            stopBroadcast();
+          }
+        };
+
+      } catch (err) {
+        console.error("Failed to start broadcast:", err);
+        alert("Microphone error: " + err.message);
+        stopBroadcast();
+      }
+    }
+
+    function startAudioStreaming() {
+      const source = audioContext.createMediaStreamSource(mediaStream);
+      scriptProcessor = audioContext.createScriptProcessor(4096, 1, 1);
+
+      source.connect(scriptProcessor);
+      scriptProcessor.connect(audioContext.destination);
+
+      scriptProcessor.onaudioprocess = (e) => {
+        if (!isBroadcasting || !websocket || websocket.readyState !== WebSocket.OPEN) return;
+
+        const inputData = e.inputBuffer.getChannelData(0);
+
+        // VU meter calculation
+        let sum = 0;
+        for (let i = 0; i < inputData.length; i++) {
+          sum += inputData[i] * inputData[i];
+        }
+        const rms = Math.sqrt(sum / inputData.length);
+        const volumePercent = Math.min(100, Math.round(rms * 400));
+        document.getElementById('micVolumeBar').style.width = volumePercent + "%";
+
+        // Convert Float32Array to 16-bit Linear PCM
+        const pcm16 = new Int16Array(inputData.length);
+        for (let i = 0; i < inputData.length; i++) {
+          let s = Math.max(-1, Math.min(1, inputData[i]));
+          pcm16[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+        }
+
+        const base64Audio = arrayBufferToBase64(pcm16.buffer);
+
+        const realtimeInput = {
+          realtimeInput: {
+            audio: {
+              mimeType: "audio/pcm;rate=16000",
+              data: base64Audio
+            }
+          }
+        };
+
+        websocket.send(JSON.stringify(realtimeInput));
+      };
+    }
+
+    function handleGeminiMessage(response) {
+      if (response.serverContent) {
+        const modelTurn = response.serverContent.modelTurn;
+        if (modelTurn && modelTurn.parts) {
+          for (const part of modelTurn.parts) {
+            if (part.inlineData && part.inlineData.mimeType && part.inlineData.mimeType.startsWith("audio/pcm")) {
+              const pcmData = base64ToArrayBuffer(part.inlineData.data);
+              if (document.getElementById('speakerAudioToggle').checked) {
+                queueAudioPlayback(pcmData, 24000);
+              }
+            }
+            if (part.text) {
+              appendSubtitle(part.text);
+            }
+          }
+        }
+        if (response.serverContent.turnComplete) {
+          finalizeSubtitleSegment();
+        }
+      }
+    }
+
+    function queueAudioPlayback(pcmBuffer, sampleRate = 24000) {
+      const int16Array = new Int16Array(pcmBuffer);
+      const float32Array = new Float32Array(int16Array.length);
+      for (let i = 0; i < int16Array.length; i++) {
+        float32Array[i] = int16Array[i] / 32768.0;
+      }
+
+      const audioBuffer = audioContext.createBuffer(1, float32Array.length, sampleRate);
+      audioBuffer.getChannelData(0).set(float32Array);
+
+      const bufferSource = audioContext.createBufferSource();
+      bufferSource.buffer = audioBuffer;
+      bufferSource.connect(audioContext.destination);
+
+      const currentTime = audioContext.currentTime;
+      if (nextAudioStartTime < currentTime) {
+        nextAudioStartTime = currentTime + 0.05;
+      }
+
+      bufferSource.start(nextAudioStartTime);
+      nextAudioStartTime += audioBuffer.duration;
+    }
+
+    function appendSubtitle(text) {
+      currentLiveSubtitle += text;
+      document.getElementById('currentLiveText').innerText = currentLiveSubtitle;
+    }
+
+    function finalizeSubtitleSegment() {
+      if (!currentLiveSubtitle.trim()) return;
+
+      const box = document.getElementById('transcriptBox');
+      if (box.children.length === 1 && box.children[0].classList.contains('text-center')) {
+        box.innerHTML = '';
+      }
+
+      const item = document.createElement('div');
+      item.className = 'p-3 bg-slate-900/80 rounded-xl border border-slate-700/60 flex flex-col gap-1';
+      const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      
+      item.innerHTML = `
+        <div class="flex items-center justify-between text-[11px] text-slate-500">
+          <span class="font-semibold text-emerald-400"><i class="fa-solid fa-volume-high mr-1"></i> Hindi Translation</span>
+          <span>${time}</span>
+        </div>
+        <div class="text-slate-100 font-medium">${escapeHtml(currentLiveSubtitle)}</div>
+      `;
+
+      box.appendChild(item);
+      box.scrollTop = box.scrollHeight;
+      currentLiveSubtitle = "";
+      document.getElementById('currentLiveText').innerText = "Waiting for next sentence...";
+    }
+
+    function clearTranscript() {
+      document.getElementById('transcriptBox').innerHTML = `
+        <div class="text-center py-12 text-slate-500 italic text-xs">
+          Spoken Hindi translation and text subtitles will appear here in real-time as you speak English...
+        </div>
+      `;
+      document.getElementById('currentLiveText').innerText = "Waiting for speech...";
+      currentLiveSubtitle = "";
+    }
+
+    function stopBroadcast() {
+      isBroadcasting = false;
+
+      if (scriptProcessor) {
+        scriptProcessor.disconnect();
+        scriptProcessor = null;
+      }
+
+      if (mediaStream) {
+        mediaStream.getTracks().forEach(track => track.stop());
+        mediaStream = null;
+      }
+
+      if (websocket && websocket.readyState === WebSocket.OPEN) {
+        websocket.send(JSON.stringify({ type: 'stop' }));
+        websocket.close();
+      }
+
+      document.getElementById('micVolumeBar').style.width = "0%";
+      document.getElementById('statusTitle').innerText = "Broadcast Ended";
+      document.getElementById('statusSubtitle').innerText = "Click Start Live to begin a new translation session";
+      document.getElementById('btnIcon').className = "fa-solid fa-microphone text-2xl mb-1";
+      document.getElementById('btnLabel').innerText = "Start Live";
+      document.getElementById('toggleBroadcastBtn').classList.replace('from-rose-600', 'from-indigo-600');
+      document.getElementById('toggleBroadcastBtn').classList.replace('to-rose-500', 'to-indigo-500');
+      document.getElementById('pulseBg').classList.add('hidden');
+      document.getElementById('pulseBg').classList.remove('pulsing');
+      document.getElementById('toggleBroadcastBtn').disabled = false;
+      updateBadge('disconnected', 'bg-slate-500', 'Offline');
+    }
+
+    function arrayBufferToBase64(buffer) {
+      let binary = '';
+      const bytes = new Uint8Array(buffer);
+      const len = bytes.byteLength;
+      for (let i = 0; i < len; i++) {
+        binary += String.fromCharCode(bytes[i]);
+      }
+      return window.btoa(binary);
+    }
+
+    function base64ToArrayBuffer(base64) {
+      const binaryString = window.atob(base64);
+      const len = binaryString.length;
+      const bytes = new Uint8Array(len);
+      for (let i = 0; i < len; i++) {
+        bytes[i] = binaryString.charCodeAt(i);
+      }
+      return bytes.buffer;
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.innerText = text;
+      return div.innerHTML;
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      const savedServer = localStorage.getItem('livevoice_server');
+      if (savedServer) {
+        document.getElementById('serverUrlInput').value = savedServer;
+      } else {
+        document.getElementById('serverUrlInput').value = window.location.origin;
+      }
+    });
+  </script>
+</body>
+</html>
