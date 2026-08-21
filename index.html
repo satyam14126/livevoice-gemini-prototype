@@ -47,25 +47,86 @@
       <!-- Configuration Card -->
       <div class="bg-slate-800/60 border border-slate-700/80 rounded-2xl p-5 shadow-xl backdrop-blur">
         <h2 class="text-sm font-semibold text-slate-300 uppercase tracking-wider mb-4 flex items-center gap-2">
-          <i class="fa-solid fa-server text-indigo-400"></i> Relay Server
+          <i class="fa-solid fa-sliders text-indigo-400"></i> Audio & Relay Settings
         </h2>
         
         <div class="space-y-3">
+          <!-- Connection Mode Selector -->
+          <div>
+            <label class="block text-xs font-medium text-slate-400 mb-1">
+              <i class="fa-solid fa-network-wired text-indigo-400 mr-1"></i> Connection Mode
+            </label>
+            <select id="connectionModeSelect" onchange="onConnectionModeChange()" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-indigo-500 font-medium">
+              <option value="direct" selected>🚀 Direct Mode (Browser ➔ Gemini Live, No Server Needed)</option>
+              <option value="relay">📡 Relay Broadcast (Audience Listeners on /listener)</option>
+            </select>
+          </div>
+
           <div>
             <label class="block text-xs font-medium text-slate-400 mb-1">Gemini API Key (Google AI Studio)</label>
             <div class="relative">
-              <input type="password" id="apiKeyInput" placeholder="AIzaSy... (or set GEMINI_API_KEY in server .env)" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500">
+              <input type="password" id="apiKeyInput" placeholder="AIzaSy..." class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500">
               <button type="button" onclick="toggleKeyVisibility()" class="absolute right-3 top-2.5 text-slate-400 hover:text-slate-200 text-xs">
                 <i id="eyeIcon" class="fa-solid fa-eye"></i>
               </button>
             </div>
-            <p class="text-[11px] text-slate-500 mt-1">Get key from <a href="https://aistudio.google.com/apikey" target="_blank" class="text-indigo-400 underline">Google AI Studio</a>.</p>
+            <p class="text-[11px] text-slate-500 mt-1">Get free key from <a href="https://aistudio.google.com/apikey" target="_blank" class="text-indigo-400 underline">Google AI Studio</a>.</p>
           </div>
 
+          <div id="serverUrlContainer" class="hidden">
+            <label class="block text-xs font-medium text-slate-400 mb-1">Relay Server Address</label>
+            <input type="text" id="serverUrlInput" placeholder="http://localhost:8080" value="http://localhost:8080" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500">
+            <p class="text-[11px] text-slate-500 mt-1">Requires <code class="bg-slate-900 px-1 rounded text-indigo-300">node server.js</code> running on this port.</p>
+          </div>
+
+          <!-- Option A: Audio Input Device Selector -->
           <div>
-            <label class="block text-xs font-medium text-slate-400 mb-1">Server Address</label>
-            <input type="text" id="serverUrlInput" placeholder="http://localhost:8080" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500">
-            <p class="text-[11px] text-slate-500 mt-1">Share <code class="bg-slate-900 px-1 rounded">/listener</code> link with listeners.</p>
+            <div class="flex items-center justify-between mb-1">
+              <label class="block text-xs font-medium text-slate-400">
+                <i class="fa-solid fa-microphone-lines text-indigo-400 mr-1"></i> Audio Input Device (Mixer / Mic)
+              </label>
+              <button type="button" onclick="enumerateAudioDevices()" class="text-[11px] text-indigo-400 hover:text-indigo-300 transition flex items-center gap-1">
+                <i class="fa-solid fa-arrows-rotate"></i> Refresh
+              </button>
+            </div>
+            <select id="audioDeviceSelect" onchange="onDeviceSelected()" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-indigo-500">
+              <option value="">Detecting audio devices...</option>
+            </select>
+          </div>
+
+          <!-- Audio Mode Preset (Mixer Line-In vs Mic) -->
+          <div>
+            <label class="block text-xs font-medium text-slate-400 mb-1">Audio Source Mode</label>
+            <select id="audioModeSelect" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-indigo-500">
+              <option value="mixer" selected>🎛️ Sound Mixer / USB Interface (Clean Line-In, DSP Off)</option>
+              <option value="mic">🎙️ Built-in / Laptop Mic (Echo & Noise Filtered)</option>
+            </select>
+            <p class="text-[11px] text-slate-500 mt-1">Mixer Mode disables browser echo/noise suppression for pure audio.</p>
+          </div>
+
+          <!-- Software Gain Slider -->
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label class="block text-xs font-medium text-slate-400">Input Software Gain / Trim</label>
+              <span id="gainValueText" class="text-xs font-mono text-indigo-400">100% (+0.0 dB)</span>
+            </div>
+            <input type="range" id="inputGainSlider" min="0" max="300" value="100" step="5" oninput="updateInputGain(this.value)" class="w-full h-1.5 bg-slate-900 rounded-lg appearance-none cursor-pointer accent-indigo-500">
+          </div>
+
+          <!-- Quick Pause Detection Sensitivity -->
+          <div class="p-3 bg-slate-900/60 rounded-xl border border-slate-700/60 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <label class="text-xs font-medium text-indigo-300 flex items-center gap-1.5">
+                <i class="fa-solid fa-bolt-lightning text-amber-400"></i> Quick Pause Trigger
+              </label>
+              <span id="pauseValueText" class="text-xs font-mono font-semibold text-emerald-400">450 ms</span>
+            </div>
+            <input type="range" id="pauseThresholdSlider" min="200" max="1500" value="450" step="50" oninput="updatePauseThreshold(this.value)" class="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-emerald-500">
+            <div class="flex justify-between text-[10px] text-slate-500">
+              <span>⚡ Fast (200ms)</span>
+              <span>Default (450ms)</span>
+              <span>Relaxed (1500ms)</span>
+            </div>
           </div>
 
           <div>
@@ -76,6 +137,16 @@
               <option value="Kore" selected>Kore (Warm & Natural)</option>
               <option value="Fenrir">Fenrir (Fast & Expressive)</option>
               <option value="Aoede">Aoede (Soft & Formal)</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-slate-400 mb-1">Gemini Live Model</label>
+            <select id="modelSelect" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-indigo-500 font-mono text-xs">
+              <option value="models/gemini-2.0-flash-realtime-exp" selected>models/gemini-2.0-flash-realtime-exp (Recommended)</option>
+              <option value="models/gemini-2.0-flash">models/gemini-2.0-flash</option>
+              <option value="models/gemini-2.5-flash">models/gemini-2.5-flash</option>
+              <option value="models/gemini-3.1-flash-live-preview">models/gemini-3.1-flash-live-preview</option>
             </select>
           </div>
         </div>
@@ -93,12 +164,27 @@
 
         <div class="space-y-1">
           <h3 id="statusTitle" class="font-bold text-base text-slate-200">Broadcast Offline</h3>
-          <p id="statusSubtitle" class="text-xs text-slate-400">Click Start to stream your voice for instant Hindi translation</p>
+          <p id="statusSubtitle" class="text-xs text-slate-400">Click Start to stream mixer voice for instant Hindi translation</p>
         </div>
 
-        <!-- Audio VU / Visualizer Bar -->
-        <div class="w-full bg-slate-900 rounded-full h-2 overflow-hidden border border-slate-700/50">
-          <div id="micVolumeBar" class="bg-gradient-to-r from-emerald-500 via-indigo-500 to-rose-500 h-full w-0 transition-all duration-75"></div>
+        <!-- Audio VU / Level Meter with Clip & VAD Indicator -->
+        <div class="space-y-1">
+          <div class="flex items-center justify-between text-[11px] text-slate-400 px-0.5">
+            <div id="vadStatusBadge" class="flex items-center gap-1.5 text-slate-400 transition-colors">
+              <span class="w-2 h-2 rounded-full bg-slate-600"></span> <span>Mic Idle</span>
+            </div>
+            <span id="clipIndicator" class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-slate-500 border border-slate-700">CLIP</span>
+          </div>
+          <div class="w-full bg-slate-900 rounded-full h-2.5 overflow-hidden border border-slate-700/50 p-0.5 flex">
+            <div id="micVolumeBar" class="bg-gradient-to-r from-emerald-500 via-yellow-500 to-rose-500 h-full w-0 transition-all duration-75 rounded-full"></div>
+          </div>
+        </div>
+
+        <!-- Sound Check / Test Input Button -->
+        <div class="flex items-center justify-between pt-3 border-t border-slate-700/50 gap-2">
+          <button id="testAudioBtn" onclick="toggleAudioTest()" class="flex-1 py-1.5 px-3 rounded-lg text-xs font-medium bg-slate-700/70 hover:bg-slate-700 text-slate-300 border border-slate-600/60 transition flex items-center justify-center gap-1.5">
+            <i id="testAudioIcon" class="fa-solid fa-volume-high"></i> <span id="testAudioLabel">Test Input (Sound Check)</span>
+          </button>
         </div>
 
         <!-- Audio Output Toggle for Speaker Monitor -->
@@ -160,16 +246,357 @@
   <!-- Audio Processing Engine Script -->
   <script>
     let isBroadcasting = false;
+    let isTestingAudio = false;
     let audioContext = null;
     let mediaStream = null;
     let scriptProcessor = null;
+    let sourceNode = null;
+    let gainNode = null;
+    let testMonitorGain = null;
     let websocket = null;
     let nextAudioStartTime = 0;
     let currentLiveSubtitle = "";
+    let clipResetTimeout = null;
+
+    // Client-Side VAD & Quick Pause Detection State
+    let hasSpokenInTurn = false;
+    let silenceStartTimestamp = null;
+    let speechChunkCount = 0;
+    let vadPauseFlashTimeout = null;
+
+    function toggleKeyVisibility() {
+      const input = document.getElementById('apiKeyInput');
+      const icon = document.getElementById('eyeIcon');
+      if (input.type === 'password') {
+        input.type = 'text';
+        icon.className = 'fa-solid fa-eye-slash';
+      } else {
+        input.type = 'password';
+        icon.className = 'fa-solid fa-eye';
+      }
+    }
 
     function updateBadge(status, colorClass, text) {
       const badge = document.getElementById('connectionBadge');
       badge.innerHTML = `<span class="w-2 h-2 rounded-full ${colorClass}"></span> ${text}`;
+    }
+
+    function updatePauseThreshold(val) {
+      document.getElementById('pauseValueText').innerText = val + " ms";
+      localStorage.setItem('livevoice_pause_threshold', val);
+    }
+
+    function updateVadStatus(isSpeaking) {
+      if (vadPauseFlashTimeout) return; // Don't overwrite active pause flash
+      const badge = document.getElementById('vadStatusBadge');
+      if (!badge) return;
+
+      if (isSpeaking) {
+        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span> <span class="text-emerald-400 font-medium">Speaking...</span>`;
+      } else {
+        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-slate-600"></span> <span class="text-slate-500">Mic Idle</span>`;
+      }
+    }
+
+    function flashPauseIndicator(pauseMs) {
+      const badge = document.getElementById('vadStatusBadge');
+      if (!badge) return;
+
+      badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span> <span class="text-amber-300 font-bold">⚡ Pause (${pauseMs}ms) ➔ Translating</span>`;
+
+      if (vadPauseFlashTimeout) clearTimeout(vadPauseFlashTimeout);
+      vadPauseFlashTimeout = setTimeout(() => {
+        vadPauseFlashTimeout = null;
+        updateVadStatus(false);
+      }, 1000);
+    }
+
+    // Option A: Enumerate Audio Input Devices (Mixer / USB Interface / Mics)
+    async function enumerateAudioDevices() {
+      const select = document.getElementById('audioDeviceSelect');
+      try {
+        // Request a quick temporary stream if labels are empty
+        let devices = await navigator.mediaDevices.enumerateDevices();
+        const hasLabels = devices.some(d => d.kind === 'audioinput' && d.label);
+
+        if (!hasLabels && navigator.mediaDevices.getUserMedia) {
+          try {
+            const tempStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            tempStream.getTracks().forEach(t => t.stop());
+            devices = await navigator.mediaDevices.enumerateDevices();
+          } catch (e) {
+            console.warn('Microphone permission not granted yet for device labels.');
+          }
+        }
+
+        const audioInputs = devices.filter(d => d.kind === 'audioinput');
+        select.innerHTML = '';
+
+        if (audioInputs.length === 0) {
+          select.innerHTML = '<option value="">No audio input devices detected</option>';
+          return;
+        }
+
+        const savedDevice = localStorage.getItem('livevoice_input_device');
+
+        audioInputs.forEach((device, index) => {
+          const opt = document.createElement('option');
+          opt.value = device.deviceId;
+          let label = device.label || `Audio Input ${index + 1}`;
+          
+          // Add helpful badge icons for recognizable interfaces
+          if (label.toLowerCase().includes('usb') || label.toLowerCase().includes('scarlett') || label.toLowerCase().includes('behringer') || label.toLowerCase().includes('codec')) {
+            label = `🎛️ ${label} (USB Interface / Mixer)`;
+          } else if (label.toLowerCase().includes('line')) {
+            label = `🔌 ${label} (Line In)`;
+          } else {
+            label = `🎙️ ${label}`;
+          }
+
+          opt.text = label;
+          if (savedDevice && device.deviceId === savedDevice) {
+            opt.selected = true;
+          }
+          select.appendChild(opt);
+        });
+
+      } catch (err) {
+        console.error('Error enumerating audio devices:', err);
+        select.innerHTML = '<option value="">Default Audio Input</option>';
+      }
+    }
+
+    function onDeviceSelected() {
+      const select = document.getElementById('audioDeviceSelect');
+      if (select.value) {
+        localStorage.setItem('livevoice_input_device', select.value);
+      }
+      // If currently in sound check, restart stream with new device
+      if (isTestingAudio && !isBroadcasting) {
+        toggleAudioTest();
+        setTimeout(toggleAudioTest, 200);
+      }
+    }
+
+    function updateInputGain(val) {
+      const mult = val / 100;
+      const db = mult > 0 ? (20 * Math.log10(mult)).toFixed(1) : '-inf';
+      const sign = mult >= 1 ? '+' : '';
+      document.getElementById('gainValueText').innerText = `${val}% (${sign}${db} dB)`;
+
+      if (gainNode) {
+        gainNode.gain.setValueAtTime(mult, audioContext.currentTime);
+      }
+    }
+
+    // Sound Check / Pre-broadcast audio input meter
+    async function toggleAudioTest() {
+      if (isBroadcasting) return;
+
+      const btn = document.getElementById('testAudioBtn');
+      const icon = document.getElementById('testAudioIcon');
+      const label = document.getElementById('testAudioLabel');
+
+      if (isTestingAudio) {
+        // Stop audio test
+        stopAudioStream();
+        isTestingAudio = false;
+        btn.classList.replace('bg-amber-600', 'bg-slate-700/70');
+        btn.classList.replace('text-white', 'text-slate-300');
+        icon.className = 'fa-solid fa-volume-high';
+        label.innerText = 'Test Input (Sound Check)';
+        document.getElementById('micVolumeBar').style.width = '0%';
+        resetClipIndicator();
+        return;
+      }
+
+      try {
+        isTestingAudio = true;
+        btn.classList.replace('bg-slate-700/70', 'bg-amber-600');
+        btn.classList.replace('text-slate-300', 'text-white');
+        icon.className = 'fa-solid fa-stop';
+        label.innerText = 'Stop Sound Check';
+
+        await setupAudioEngine();
+      } catch (err) {
+        console.error('Sound check error:', err);
+        alert('Sound check failed: ' + err.message);
+        isTestingAudio = false;
+        btn.classList.replace('bg-amber-600', 'bg-slate-700/70');
+        btn.classList.replace('text-white', 'text-slate-300');
+        icon.className = 'fa-solid fa-volume-high';
+        label.innerText = 'Test Input (Sound Check)';
+      }
+    }
+
+    function getAudioConstraints() {
+      const deviceId = document.getElementById('audioDeviceSelect').value;
+      const mode = document.getElementById('audioModeSelect').value;
+      const isMixer = mode === 'mixer';
+
+      return {
+        deviceId: deviceId ? { exact: deviceId } : undefined,
+        channelCount: 1,
+        sampleRate: 16000,
+        // Option A Optimization: Turn off browser DSP in Mixer Mode
+        echoCancellation: !isMixer,
+        noiseSuppression: !isMixer,
+        autoGainControl: !isMixer
+      };
+    }
+
+    async function setupAudioEngine() {
+      if (!audioContext || audioContext.state === 'closed') {
+        audioContext = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
+      }
+      await audioContext.resume();
+
+      const constraints = getAudioConstraints();
+      mediaStream = await navigator.mediaDevices.getUserMedia({ audio: constraints });
+
+      sourceNode = audioContext.createMediaStreamSource(mediaStream);
+      gainNode = audioContext.createGain();
+      const currentGain = document.getElementById('inputGainSlider').value / 100;
+      gainNode.gain.setValueAtTime(currentGain, audioContext.currentTime);
+
+      // 2048 buffer size (128ms chunking) for faster real-time streaming
+      scriptProcessor = audioContext.createScriptProcessor(2048, 1, 1);
+
+      sourceNode.connect(gainNode);
+      gainNode.connect(scriptProcessor);
+      scriptProcessor.connect(audioContext.destination);
+
+      scriptProcessor.onaudioprocess = (e) => {
+        const inputData = e.inputBuffer.getChannelData(0);
+
+        // VU meter and Peak Clipping calculation
+        let sum = 0;
+        let peak = 0;
+        for (let i = 0; i < inputData.length; i++) {
+          const abs = Math.abs(inputData[i]);
+          if (abs > peak) peak = abs;
+          sum += inputData[i] * inputData[i];
+        }
+
+        const rms = Math.sqrt(sum / inputData.length);
+        const volumePercent = Math.min(100, Math.round(rms * 450));
+        document.getElementById('micVolumeBar').style.width = volumePercent + "%";
+
+        // Clipping Warning (Peak > 0.96)
+        if (peak >= 0.96) {
+          triggerClipIndicator();
+        }
+
+        // --- Client-Side VAD & Quick Pause Trigger ---
+        const pauseThresholdMs = parseInt(document.getElementById('pauseThresholdSlider').value, 10) || 450;
+        // Speech energy gate threshold (~0.010 = audible speech above ambient room noise)
+        const isSpeakingNow = rms >= 0.010;
+
+        if (isSpeakingNow) {
+          speechChunkCount++;
+          if (speechChunkCount >= 2) {
+            hasSpokenInTurn = true;
+            silenceStartTimestamp = null;
+            updateVadStatus(true);
+          }
+        } else {
+          speechChunkCount = 0;
+          updateVadStatus(false);
+
+          if (hasSpokenInTurn) {
+            const now = performance.now();
+            if (silenceStartTimestamp === null) {
+              silenceStartTimestamp = now;
+            } else {
+              const silenceDuration = now - silenceStartTimestamp;
+              if (silenceDuration >= pauseThresholdMs) {
+                // Quick pause detected! Force Gemini to immediately translate without waiting for 2s server timeout
+                if (isBroadcasting && websocket && websocket.readyState === WebSocket.OPEN) {
+                  const endTurnMsg = {
+                    clientContent: {
+                      turns: [],
+                      turnComplete: true
+                    }
+                  };
+                  websocket.send(JSON.stringify(endTurnMsg));
+                  flashPauseIndicator(pauseThresholdMs);
+                }
+                hasSpokenInTurn = false;
+                silenceStartTimestamp = null;
+              }
+            }
+          }
+        }
+
+        // If broadcasting, send audio chunks to WebSocket
+        if (isBroadcasting && websocket && websocket.readyState === WebSocket.OPEN) {
+          // Convert Float32Array to 16-bit Linear PCM
+          const pcm16 = new Int16Array(inputData.length);
+          for (let i = 0; i < inputData.length; i++) {
+            let s = Math.max(-1, Math.min(1, inputData[i]));
+            pcm16[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+          }
+
+          const base64Audio = arrayBufferToBase64(pcm16.buffer);
+          const realtimeInput = {
+            realtimeInput: {
+              audio: {
+                mimeType: "audio/pcm;rate=16000",
+                data: base64Audio
+              }
+            }
+          };
+          websocket.send(JSON.stringify(realtimeInput));
+        }
+      };
+    }
+
+    function triggerClipIndicator() {
+      const clipEl = document.getElementById('clipIndicator');
+      clipEl.className = 'px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-600 text-white border border-rose-500 animate-pulse';
+      
+      if (clipResetTimeout) clearTimeout(clipResetTimeout);
+      clipResetTimeout = setTimeout(() => {
+        resetClipIndicator();
+      }, 1200);
+    }
+
+    function resetClipIndicator() {
+      const clipEl = document.getElementById('clipIndicator');
+      clipEl.className = 'px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-slate-500 border border-slate-700';
+    }
+
+    function stopAudioStream() {
+      if (scriptProcessor) {
+        scriptProcessor.disconnect();
+        scriptProcessor = null;
+      }
+      if (gainNode) {
+        gainNode.disconnect();
+        gainNode = null;
+      }
+      if (sourceNode) {
+        sourceNode.disconnect();
+        sourceNode = null;
+      }
+      if (mediaStream) {
+        mediaStream.getTracks().forEach(track => track.stop());
+        mediaStream = null;
+      }
+    }
+
+    function onConnectionModeChange() {
+      const mode = document.getElementById('connectionModeSelect').value;
+      const container = document.getElementById('serverUrlContainer');
+      const listenerBadge = document.getElementById('listenerBadge');
+
+      if (mode === 'direct') {
+        container.classList.add('hidden');
+        listenerBadge.innerHTML = `<i class="fa-solid fa-bolt text-indigo-400"></i> Direct Mode (Standalone)`;
+      } else {
+        container.classList.remove('hidden');
+        listenerBadge.innerHTML = `<i class="fa-solid fa-headphones"></i> <span id="listenerCount">0</span> Listening`;
+      }
     }
 
     async function toggleBroadcast() {
@@ -181,160 +608,206 @@
     }
 
     async function startBroadcast() {
+      const mode = document.getElementById('connectionModeSelect').value;
+      const apiKey = document.getElementById('apiKeyInput').value.trim();
       const serverUrl = document.getElementById('serverUrlInput').value.trim();
-      if (!serverUrl) {
-        alert('Please enter the relay server address.');
+      const voice = document.getElementById('voiceSelect').value;
+      const selectedModel = document.getElementById('modelSelect').value || 'models/gemini-2.0-flash-realtime-exp';
+
+      if (mode === 'direct' && !apiKey) {
+        alert('Please enter your Gemini API Key from Google AI Studio.\n(Get a free key at https://aistudio.google.com/apikey)');
+        document.getElementById('apiKeyInput').focus();
         return;
       }
 
-      localStorage.setItem('livevoice_server', serverUrl);
+      if (mode === 'relay' && !serverUrl) {
+        alert('Please enter the relay server address (e.g. http://localhost:8080).');
+        return;
+      }
+
+      if (apiKey) {
+        sessionStorage.setItem('livevoice_apikey', apiKey);
+      }
+      if (serverUrl) {
+        localStorage.setItem('livevoice_server', serverUrl);
+      }
+
+      // If sound check was running, stop test first
+      if (isTestingAudio) {
+        await toggleAudioTest();
+      }
 
       try {
         updateBadge('connecting', 'bg-amber-500 animate-pulse', 'Connecting...');
-        document.getElementById('statusTitle').innerText = "Connecting to Relay Server...";
         document.getElementById('toggleBroadcastBtn').disabled = true;
 
-        // 1. Initialize Web Audio Context
-        audioContext = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
-        await audioContext.resume();
+        // Initialize Audio Engine with Option A parameters
+        await setupAudioEngine();
 
-        // 2. Request Microphone Stream
-        mediaStream = await navigator.mediaDevices.getUserMedia({
-          audio: {
-            channelCount: 1,
-            sampleRate: 16000,
-            echoCancellation: true,
-            noiseSuppression: true
-          }
-        });
+        if (mode === 'direct') {
+          // Direct Mode: Connect straight to Google Gemini Live API
+          document.getElementById('statusTitle').innerText = "Connecting to Gemini Live API...";
+          const geminiWsUrl = `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=${apiKey}`;
+          websocket = new WebSocket(geminiWsUrl);
 
-        // 3. Connect to Relay Server
-        const wsUrl = serverUrl.startsWith('http')
-          ? serverUrl.replace('http', 'ws')
-          : 'ws://' + serverUrl;
+          websocket.onopen = () => {
+            console.log("Connected directly to Gemini Live API with model:", selectedModel);
+            updateBadge('connecting', 'bg-amber-500 animate-pulse', 'Configuring Gemini...');
 
-        const finalUrl = wsUrl.includes('?') ? wsUrl + '&role=speaker' : wsUrl + '?role=speaker';
-        websocket = new WebSocket(finalUrl);
+            const setupMsg = {
+              setup: {
+                model: selectedModel,
+                generationConfig: {
+                  responseModalities: ['AUDIO'],
+                  speechConfig: {
+                    voiceConfig: {
+                      prebuiltVoiceConfig: {
+                        voiceName: voice || 'Kore'
+                      }
+                    }
+                  }
+                },
+                systemInstruction: {
+                  parts: [{
+                    text: "You are an ultra-fast real-time simultaneous conference interpreter translating spoken English into spoken Hindi.\n\nCRITICAL SPEED & LATENCY RULES:\n1. STREAM TRANSLATIONS IMMEDIATELY: Do NOT wait for full sentences, paragraphs, or long silences.\n2. TRANSLATE PHRASE-BY-PHRASE: Start speaking the Hindi translation as soon as each short phrase or clause (3-6 words) is spoken, or after even a brief pause (300-500ms).\n3. FAST CONTINUOUS PACING: Speak concisely and naturally in Hindi at a steady, brisk pace to keep up with the English speaker.\n4. ZERO CONVERSATION: Output ONLY the translated Hindi speech. Never answer questions, never say hello, never ask for clarification, never explain.\n5. CONTEXT PRESERVATION: Maintain smooth flow across short segments so the translated speech sounds coherent."
+                  }]
+                }
+              }
+            };
+            websocket.send(JSON.stringify(setupMsg));
+          };
 
-        websocket.onopen = () => {
-          console.log("Connected to relay server");
-          updateBadge('connecting', 'bg-amber-500 animate-pulse', 'Starting Gemini...');
+          websocket.onmessage = async (event) => {
+            let msg;
+            try {
+              const text = typeof event.data === 'string' ? event.data : await event.data.text();
+              msg = JSON.parse(text);
+            } catch (e) {
+              return;
+            }
 
-          // Tell server to connect to Gemini
-          const voice = document.getElementById('voiceSelect').value;
-          websocket.send(JSON.stringify({ type: 'start', voice: voice }));
-        };
+            if (msg.setupComplete && !isBroadcasting) {
+              console.log("Gemini Live setup complete!");
+              setLiveState();
+              return;
+            }
 
-        websocket.onmessage = async (event) => {
-          let msg;
-          try {
-            msg = JSON.parse(event.data);
-          } catch (e) {
-            return;
-          }
+            if (msg.serverContent && !isBroadcasting) {
+              setLiveState();
+            }
 
-          // Handle control messages from server
-          if (msg.type === 'gemini_ready') {
-            console.log("Gemini connected via relay");
-            updateBadge('connected', 'bg-emerald-500', 'LIVE (Translating)');
-            document.getElementById('statusTitle').innerText = "Broadcasting & Translating";
-            document.getElementById('statusSubtitle').innerText = "Speak in English; translated Hindi voice is streaming live";
-            document.getElementById('btnIcon').className = "fa-solid fa-stop text-2xl mb-1";
-            document.getElementById('btnLabel').innerText = "Stop";
-            document.getElementById('toggleBroadcastBtn').classList.replace('from-indigo-600', 'from-rose-600');
-            document.getElementById('toggleBroadcastBtn').classList.replace('to-indigo-500', 'to-rose-500');
-            document.getElementById('pulseBg').classList.remove('hidden');
-            document.getElementById('pulseBg').classList.add('pulsing');
-            document.getElementById('toggleBroadcastBtn').disabled = false;
-            isBroadcasting = true;
+            if (msg.error) {
+              alert("Gemini Live Error: " + (msg.error.message || JSON.stringify(msg.error)));
+              stopBroadcast();
+              return;
+            }
 
-            // Start Audio Capture & Streaming
-            startAudioStreaming();
-            return;
-          }
+            handleGeminiMessage(msg);
+          };
 
-          if (msg.type === 'gemini_disconnected') {
-            alert("Gemini disconnected. Broadcast stopped.");
+          websocket.onerror = (err) => {
+            console.error("Gemini WebSocket Error:", err);
+            alert("Could not connect to Gemini Live API. Please check your Gemini API key and internet connection.");
             stopBroadcast();
-            return;
-          }
+          };
 
-          if (msg.error) {
-            alert("Server error: " + msg.error);
+          websocket.onclose = (evt) => {
+            console.log("Gemini WebSocket Closed:", evt.code, evt.reason);
+            if (isBroadcasting) {
+              stopBroadcast();
+            }
+          };
+
+        } else {
+          // Relay Mode: Connect to local/hosted Node.js Relay Server
+          document.getElementById('statusTitle').innerText = "Connecting to Relay Server...";
+          const wsUrl = serverUrl.startsWith('http')
+            ? serverUrl.replace('http', 'ws')
+            : 'ws://' + serverUrl;
+
+          const finalUrl = wsUrl.includes('?') ? wsUrl + '&role=speaker' : wsUrl + '?role=speaker';
+          websocket = new WebSocket(finalUrl);
+
+          websocket.onopen = () => {
+            console.log("Connected to relay server");
+            updateBadge('connecting', 'bg-amber-500 animate-pulse', 'Starting Gemini...');
+
+            websocket.send(JSON.stringify({ 
+              type: 'start', 
+              voice: voice,
+              apiKey: apiKey,
+              model: selectedModel
+            }));
+          };
+
+          websocket.onmessage = async (event) => {
+            let msg;
+            try {
+              msg = JSON.parse(event.data);
+            } catch (e) {
+              return;
+            }
+
+            if (msg.type === 'gemini_ready') {
+              console.log("Gemini connected via relay");
+              setLiveState();
+              return;
+            }
+
+            if (msg.type === 'gemini_disconnected') {
+              alert("Gemini session ended. Broadcast stopped.");
+              stopBroadcast();
+              return;
+            }
+
+            if (msg.error) {
+              alert("Server error: " + msg.error);
+              stopBroadcast();
+              return;
+            }
+
+            if (msg.listenerCount !== undefined) {
+              const el = document.getElementById('listenerCount');
+              if (el) el.innerText = msg.listenerCount;
+              return;
+            }
+
+            handleGeminiMessage(msg);
+          };
+
+          websocket.onerror = (err) => {
+            console.error("WebSocket Error:", err);
+            alert(`Could not connect to relay server at ${serverUrl}.\n\nTo resolve this:\n1. If testing on this PC: Switch "Connection Mode" to "Direct Mode" (No server required!)\n2. If broadcasting to listeners: Start server using "node server.js"`);
             stopBroadcast();
-            return;
-          }
+          };
 
-          if (msg.listenerCount !== undefined) {
-            document.getElementById('listenerCount').innerText = msg.listenerCount;
-            return;
-          }
-
-          // Handle Gemini messages (audio + text)
-          handleGeminiMessage(msg);
-        };
-
-        websocket.onerror = (err) => {
-          console.error("WebSocket Error:", err);
-          alert("Could not connect to relay server. Make sure server.js is running.");
-          stopBroadcast();
-        };
-
-        websocket.onclose = (evt) => {
-          console.log("WebSocket Closed:", evt.code, evt.reason);
-          if (isBroadcasting) {
-            stopBroadcast();
-          }
-        };
+          websocket.onclose = (evt) => {
+            console.log("WebSocket Closed:", evt.code, evt.reason);
+            if (isBroadcasting) {
+              stopBroadcast();
+            }
+          };
+        }
 
       } catch (err) {
         console.error("Failed to start broadcast:", err);
-        alert("Microphone error: " + err.message);
+        alert("Audio device / Microphone error: " + err.message);
         stopBroadcast();
       }
     }
 
-    function startAudioStreaming() {
-      const source = audioContext.createMediaStreamSource(mediaStream);
-      scriptProcessor = audioContext.createScriptProcessor(4096, 1, 1);
-
-      source.connect(scriptProcessor);
-      scriptProcessor.connect(audioContext.destination);
-
-      scriptProcessor.onaudioprocess = (e) => {
-        if (!isBroadcasting || !websocket || websocket.readyState !== WebSocket.OPEN) return;
-
-        const inputData = e.inputBuffer.getChannelData(0);
-
-        // VU meter calculation
-        let sum = 0;
-        for (let i = 0; i < inputData.length; i++) {
-          sum += inputData[i] * inputData[i];
-        }
-        const rms = Math.sqrt(sum / inputData.length);
-        const volumePercent = Math.min(100, Math.round(rms * 400));
-        document.getElementById('micVolumeBar').style.width = volumePercent + "%";
-
-        // Convert Float32Array to 16-bit Linear PCM
-        const pcm16 = new Int16Array(inputData.length);
-        for (let i = 0; i < inputData.length; i++) {
-          let s = Math.max(-1, Math.min(1, inputData[i]));
-          pcm16[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
-        }
-
-        const base64Audio = arrayBufferToBase64(pcm16.buffer);
-
-        const realtimeInput = {
-          realtimeInput: {
-            audio: {
-              mimeType: "audio/pcm;rate=16000",
-              data: base64Audio
-            }
-          }
-        };
-
-        websocket.send(JSON.stringify(realtimeInput));
-      };
+    function setLiveState() {
+      updateBadge('connected', 'bg-emerald-500', 'LIVE (Translating)');
+      document.getElementById('statusTitle').innerText = "Broadcasting & Translating";
+      document.getElementById('statusSubtitle').innerText = "Streaming voice to Gemini; live Hindi output ready";
+      document.getElementById('btnIcon').className = "fa-solid fa-stop text-2xl mb-1";
+      document.getElementById('btnLabel').innerText = "Stop";
+      document.getElementById('toggleBroadcastBtn').classList.replace('from-indigo-600', 'from-rose-600');
+      document.getElementById('toggleBroadcastBtn').classList.replace('to-indigo-500', 'to-rose-500');
+      document.getElementById('pulseBg').classList.remove('hidden');
+      document.getElementById('pulseBg').classList.add('pulsing');
+      document.getElementById('toggleBroadcastBtn').disabled = false;
+      isBroadcasting = true;
     }
 
     function handleGeminiMessage(response) {
@@ -425,16 +898,12 @@
 
     function stopBroadcast() {
       isBroadcasting = false;
+      stopAudioStream();
 
-      if (scriptProcessor) {
-        scriptProcessor.disconnect();
-        scriptProcessor = null;
-      }
-
-      if (mediaStream) {
-        mediaStream.getTracks().forEach(track => track.stop());
-        mediaStream = null;
-      }
+      hasSpokenInTurn = false;
+      silenceStartTimestamp = null;
+      speechChunkCount = 0;
+      updateVadStatus(false);
 
       if (websocket && websocket.readyState === WebSocket.OPEN) {
         websocket.send(JSON.stringify({ type: 'stop' }));
@@ -442,6 +911,7 @@
       }
 
       document.getElementById('micVolumeBar').style.width = "0%";
+      resetClipIndicator();
       document.getElementById('statusTitle').innerText = "Broadcast Ended";
       document.getElementById('statusSubtitle').innerText = "Click Start Live to begin a new translation session";
       document.getElementById('btnIcon').className = "fa-solid fa-microphone text-2xl mb-1";
@@ -487,6 +957,19 @@
       } else {
         document.getElementById('serverUrlInput').value = window.location.origin;
       }
+
+      const savedKey = sessionStorage.getItem('livevoice_apikey');
+      if (savedKey) {
+        document.getElementById('apiKeyInput').value = savedKey;
+      }
+
+      const savedPause = localStorage.getItem('livevoice_pause_threshold');
+      if (savedPause) {
+        document.getElementById('pauseThresholdSlider').value = savedPause;
+        document.getElementById('pauseValueText').innerText = savedPause + " ms";
+      }
+
+      enumerateAudioDevices();
     });
   </script>
 </body>

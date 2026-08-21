@@ -36,6 +36,7 @@ if (fs.existsSync(envPath)) {
 
 const PORT = process.env.PORT || 8080;
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
+const GEMINI_MODEL = process.env.GEMINI_MODEL || 'models/gemini-2.0-flash-realtime-exp';
 
 const MIME_TYPES = {
   '.html': 'text/html',
@@ -106,7 +107,7 @@ function getApiKey(clientKey) {
   return '';
 }
 
-function connectToGemini(voice, apiKey) {
+function connectToGemini(voice, apiKey, clientModel) {
   if (state.geminiWs) {
     try { state.geminiWs.close(); } catch (e) {}
   }
@@ -120,6 +121,9 @@ function connectToGemini(voice, apiKey) {
     return;
   }
 
+  const targetModel = clientModel || GEMINI_MODEL || 'models/gemini-2.0-flash-realtime-exp';
+  console.log(`[Connecting to Gemini Live] Model: ${targetModel}`);
+
   const geminiUrl = `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=${key}`;
   const geminiWs = new WebSocket(geminiUrl);
   state.geminiWs = geminiWs;
@@ -128,7 +132,7 @@ function connectToGemini(voice, apiKey) {
     console.log('[Gemini Live Connected]');
     const setupMsg = {
       setup: {
-        model: 'models/gemini-3.1-flash-live-preview',
+        model: targetModel,
         generationConfig: {
           responseModalities: ['AUDIO'],
           speechConfig: {
@@ -141,7 +145,7 @@ function connectToGemini(voice, apiKey) {
         },
         systemInstruction: {
           parts: [{
-            text: 'You are a professional real-time simultaneous interpreter. Your ONLY task is to immediately translate the user\'s spoken English audio into fluent, natural spoken Hindi audio in real-time. Do not answer questions, do not add introductory remarks, do not summarize. Output the translation directly and seamlessly in natural Hindi.'
+            text: 'You are an ultra-fast real-time simultaneous conference interpreter translating spoken English into spoken Hindi.\n\nCRITICAL SPEED & LATENCY RULES:\n1. STREAM TRANSLATIONS IMMEDIATELY: Do NOT wait for full sentences, paragraphs, or long silences.\n2. TRANSLATE PHRASE-BY-PHRASE: Start speaking the Hindi translation as soon as each short phrase or clause (3-6 words) is spoken, or after even a brief pause (300-500ms).\n3. FAST CONTINUOUS PACING: Speak concisely and naturally in Hindi at a steady, brisk pace to keep up with the English speaker.\n4. ZERO CONVERSATION: Output ONLY the translated Hindi speech. Never answer questions, never say hello, never ask for clarification, never explain.\n5. CONTEXT PRESERVATION: Maintain smooth flow across short segments so the translated speech sounds coherent.'
           }]
         }
       }
@@ -213,7 +217,7 @@ wss.on('connection', (ws, req) => {
       // Speaker sends config to server
       if (parsed.type === 'start') {
         state.voice = parsed.voice || 'Kore';
-        connectToGemini(state.voice, parsed.apiKey);
+        connectToGemini(state.voice, parsed.apiKey, parsed.model);
         return;
       }
 

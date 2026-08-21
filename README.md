@@ -1,40 +1,87 @@
-# LiveVoice AI Prototype (English ➔ Hindi Live Translation Relay)
+﻿# LiveVoice AI - Live Simultaneous Translation Relay (Enhanced with Option A: Sound Mixer Support)
 
-This prototype provides an ultra-low latency real-time voice translation system inspired by **LiveVoice.io**, powered by Google's **Gemini Multimodal Live API**.
-
----
-
-## 🚀 Quick Start (Instant Browser Test)
-
-You can run the full real-time speech-to-speech translation **immediately** directly in your web browser:
-
-1. Double-click or open [`index.html`](file:///C:/Users/MANOJ%20KUMAR/livevoice-gemini-prototype/index.html) in Google Chrome / Edge.
-2. Enter your **Gemini API Key** from [Google AI Studio](https://aistudio.google.com/apikey).
-3. Select your preferred Hindi voice style (e.g. *Kore*, *Puck*, *Fenrir*).
-4. Click **Start Live** and allow microphone access.
-5. Speak in English into your microphone:
-   - Your speech is chunked into 16kHz PCM audio buffers.
-   - Streamed over bidirectional WebSocket directly to Gemini Live.
-   - You will hear the **live translated Hindi voice output** and see **real-time synchronized subtitles**.
+Ultra-low latency real-time voice translation system inspired by **LiveVoice.io**, powered by Google's **Gemini Multimodal Live API**.
 
 ---
 
-## 🏗️ Production Architecture (1-to-Many Relay)
+## 🌟 Option A Enhancements (Sound Mixer & Podium Mic Integration)
 
-When scaling to hundreds of concurrent listeners (like LiveVoice):
+In real-world live events, conferences, and auditoriums, the speaker speaks into a podium mic connected to a venue sound mixer. This enhanced version includes dedicated features tailored for live AV soundboard setups:
 
-```
-[ Speaker Mic ] 
-      │ (16kHz PCM Stream)
-      ▼
-[ Node.js / Python Relay Server ] ──► [ Gemini 2.0 Live API ]
-      │                                       │ (24kHz Hindi PCM Audio)
-      │◄──────────────────────────────────────┘
-      │
-      ▼ (WebRTC / LiveKit SFU or WebSocket Broadcast)
-[ Multiple Listeners (Web / Mobile App) ]
-```
+1. **🎛️ Audio Input Device Selector:**
+   - Automatically enumerates all connected audio devices (USB Audio CODEC, Focusrite Scarlett, Behringer U-Phoria, Line In, Stereo Mix, etc.).
+   - Instant "Refresh" button to detect hot-plugged USB audio interfaces.
 
-### Components included:
-* [`index.html`](file:///C:/Users/MANOJ%20KUMAR/livevoice-gemini-prototype/index.html): Interactive single-page test environment with VU visualizer, live audio playback, and subtitle transcription.
-* `server.js`: Full room-based relay server template for multi-user broadcasting.
+2. **⚡ Mixer / Line-In DSP Bypass Mode:**
+   - **Mixer Mode (Clean Line-In):** Disables browser-side echoCancellation, 
+oiseSuppression, and utoGainControl to prevent volume pumping and spectral muffling. Provides 100% pure audio from the venue soundboard.
+   - **Mic Mode:** Re-enables DSP filters when using built-in laptop microphones.
+
+3. **🎚️ Software Gain / Pre-Amp Trim (+0 dB to +9.5 dB):**
+   - Built-in Web Audio GainNode slider (0% – 300%) to trim low mixer aux signals digitally without needing to adjust physical rack gear during a live presentation.
+
+4. **📊 Multi-Segment Professional VU Meter & Peak Clip Indicator:**
+   - Real-time RMS volume meter with a flashing **CLIP** alarm to alert audio technicians if mixer output is overdriving / distorting.
+
+5. **🎧 Pre-Broadcast Sound Check / Test Input:**
+   - Test audio levels, adjust gain, and monitor mixer feed before going live or burning API tokens.
+
+---
+
+## 🔌 Hardware Setup Guide (Mixer ➔ Laptop)
+
+`
+[ Podium Mic (XLR / Wireless) ]
+            │
+            ▼
+[ Venue Audio Mixer / Soundboard ]
+            │
+            ├─► [ Main PA Speakers / Hall Audio ]
+            │
+            └─► [ AUX 1 / REC OUT / Matrix Out (Pre-Fader) ]
+                        │
+                        ▼ (6.35mm TRS or RCA to USB)
+            [ USB Audio Interface / USB CODEC ]
+                        │ (USB Digital Audio)
+                        ▼
+            [ Laptop Running LiveVoice Speaker UI ]
+                        │
+                        ▼ (16kHz PCM over WebSocket)
+            [ Gemini Multimodal Live API (English ➔ Hindi) ]
+                        │
+                        ▼ (24kHz Hindi PCM Audio + Subtitles)
+            [ LiveVoice Relay Server ]
+                        │
+            ┌───────────┴───────────┐
+            ▼                       ▼
+      [ Listener 1 ]          [ Listener 200+ ]
+     (Mobile / Browser)      (Mobile / Browser)
+`
+
+### 💡 Pro Sound Engineer Best Practices:
+* **Use Pre-Fader Aux Send:** Configure the mixer Aux Send as *Pre-Fader* so adjustments to the house PA speaker volume do NOT affect the AI translation audio level.
+* **Target Levels:** Adjust the mixer Aux master knob and the app gain slider until speech peaks comfortably in the green/yellow zone (-12 dB to -6 dB) on the VU meter. Avoid the red CLIP zone.
+* **Ground Loop Prevention:** If using an analog connection that introduces 50Hz/60Hz electrical hum, use a balanced TRS cable, a passive DI box with Ground Lift, or a USB audio interface.
+
+---
+
+## 🚀 Quick Start Guide
+
+### 1. Run the Relay Server (Node.js)
+`ash
+cd livevoice-gemini-prototype
+npm install ws
+npm start
+`
+*(Or set GEMINI_API_KEY=your_key in a .env file)*
+
+### 2. Open Speaker Console
+1. Open http://localhost:8080 in Chrome / Edge.
+2. Select your **Audio Input Device** (e.g. USB Audio CODEC).
+3. Set **Audio Source Mode** to 🎛️ Sound Mixer (Clean Line-In).
+4. Click **Test Input (Sound Check)** to verify audio levels on the VU meter.
+5. Click **Start Live** to begin real-time Hindi translation relay.
+
+### 3. Share with Listeners
+* Audience members connect to: http://localhost:8080/listener (or your LAN/domain IP).
+* They receive instant live Hindi voice audio with synchronized subtitles on their phones or laptops.
